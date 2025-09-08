@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Heavy Multi-Agent Chat</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            background-color: #121212;
+            color: white;
+            overflow: hidden;
+            height: 100vh;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        
+        /* Starry background effect */
+        .stars {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+        
+        .star {
+            position: absolute;
+            background-color: white;
+            border-radius: 50%;
+        }
+        
+        /* Main interface states */
+        .landing-view {
+            opacity: 1;
+            transform: translateY(0);
+            transition: all 0.5s ease;
+        }
+        
+        .chat-view {
+            opacity: 0;
+            transform: translateY(-20px);
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: none;
+            flex-direction: column;
+        }
+        
+        .chat-view.active {
+            opacity: 1;
+            transform: translateY(0);
+            display: flex;
+        }
+        
+        .landing-view.hidden {
+            opacity: 0;
+            transform: translateY(-20px);
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 30px;
+            position: relative;
+            z-index: 10;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 120px;
+            z-index: 10;
+        }
+        
+        .logo.compact {
+            margin-top: 20px;
+            transform: scale(0.6);
+        }
+        
+        .logo-text {
+            display: flex;
+            align-items: center;
+            font-family: Arial, sans-serif;
+            font-weight: bold;
+            font-size: 24px;
+            color: white;
+            position: relative;
+            overflow: hidden;
+            height: 40px;
+        }
+        
+        .provider-name {
+            position: relative;
+            margin-right: 8px;
+            animation: slideIn 0.6s ease-out;
+            transition: transform 0.3s ease;
+        }
+        
+        .heavy-text {
+            color: white;
+        }
+        
+        .provider-name.slide-out {
+            animation: slideOut 0.6s ease-in;
+        }
+        
+        .provider-name.slide-in {
+            animation: slideIn 0.6s ease-out;
+        }
+        
+        @keyframes slideIn {
+            0% {
+                transform: translateY(-30px);
+                opacity: 0;
+            }
+            100% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        
+        @keyframes slideOut {
+            0% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(30px);
+                opacity: 0;
+            }
+        }
+        
+        .search-container {
+            max-width: 600px;
+            width: 90%;
+            margin: 40px auto 20px;
+            position: relative;
+            z-index: 10;
+        }
+        
+        .search-box {
+            background-color: rgba(255, 255, 255, 0.05);
+            border: none;
+            border-radius: 24px;
+            padding: 16px 20px;
+            color: white;
+            font-size: 16px;
+            width: 100%;
+            outline: none;
+            box-sizing: border-box;
+            resize: none;
+            font-family: inherit;
+            min-height: 24px;
+            overflow-y: hidden;
+            transition: height 0.2s ease;
+        }
+        
+        .search-box::placeholder {
+            color: #888;
+        }
+        
+        .search-controls {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            gap: 12px;
+        }
+        
+        .mic-button {
+            background-color: transparent;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            color: #888;
+        }
+        
+        .mode-dropdown {
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            padding: 6px 12px;
+            font-size: 14px;
+        }
+        
+        .mode-dropdown:hover {
+            background-color: rgba(255, 255, 255, 0.15);
+        }
+        
+        .send-button {
+            background-color: #007AFF;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            color: white;
+            transition: background-color 0.2s;
+        }
+        
+        .send-button:hover:not(:disabled) {
+            background-color: #0056CC;
+        }
+        
+        .send-button:disabled {
+            background-color: #444;
+            cursor: not-allowed;
+        }
+        
+        .terms-text {
+            text-align: center;
+            margin-top: 20px;
+            color: #aaa;
+            font-size: 14px;
+            z-index: 10;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .sign-up-btn {
+            background-color: white;
+            color: black;
+            border: none;
+            border-radius: 20px;
+            padding: 8px 16px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        
+        .sign-in-btn {
+            background-color: transparent;
+            color: white;
+            border: 1px solid white;
+            border-radius: 20px;
+            padding: 8px 16px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        
+        .settings-btn {
+            background-color: transparent;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 18px;
+            padding: 8px;
+            border-radius: 8px;
+            transition: background-color 0.2s;
+        }
+        
+        .settings-btn:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        
+        /* Chat interface styles */
+        .chat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .chat-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .message {
+            max-width: 80%;
+        }
+        
+        .message.user {
+            align-self: flex-end;
+            background-color: #007AFF;
+            color: white;
+            padding: 12px 16px;
+            border-radius: 18px 18px 4px 18px;
+        }
+        
+        .message.assistant {
+            align-self: flex-start;
+            background-color: rgba(255, 255, 255, 0.05);
+            padding: 16px 20px;
+            border-radius: 18px 18px 18px 4px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .heavy-mode-indicator {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+            display: inline-block;
+        }
+        
+        .agent-progress {
+            margin: 12px 0;
+            padding: 16px;
+            background-color: rgba(255, 255, 255, 0.02);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .agent-list {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 12px;
+        }
+        
+        .agent-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        .agent-status {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        
+        .agent-status.running {
+            background-color: #007AFF;
+            animation: pulse 2s infinite;
+        }
+        
+        .agent-status.completed {
+            background-color: #34C759;
+        }
+        
+        .agent-status.pending {
+            background-color: #666;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        /* Stage Progress Styles */
+        .stage-progress {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .stage-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 12px;
+            background-color: rgba(255, 255, 255, 0.03);
+            border-radius: 6px;
+            font-size: 13px;
+        }
+        
+        .stage-status {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        
+        .stage-status.pending {
+            background-color: #444;
+        }
+        
+        .stage-status.running {
+            background-color: #FF9500;
+            animation: pulse 1.5s infinite;
+            box-shadow: 0 0 8px rgba(255, 149, 0, 0.5);
+        }
+        
+        .stage-status.completed {
+            background-color: #30D158;
+            box-shadow: 0 0 8px rgba(48, 209, 88, 0.3);
+        }
+        
+        .stage-text {
+            color: #fff;
+            font-weight: 500;
+        }
+        
+        .agent-details {
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding-top: 12px;
+            margin-top: 8px;
+        }
+        
+        .chat-input-container {
+            padding: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .chat-input-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 24px;
+            padding: 4px 20px 4px 4px;
+        }
+        
+        .chat-input {
+            flex: 1;
+            background: none;
+            border: none;
+            color: white;
+            font-size: 16px;
+            padding: 12px 16px;
+            outline: none;
+            resize: none;
+            font-family: inherit;
+            min-height: 24px;
+            overflow-y: hidden;
+            transition: height 0.2s ease;
+        }
+        
+        .chat-input::placeholder {
+            color: #888;
+        }
+        
+        .mode-indicator {
+            font-size: 12px;
+            color: #888;
+            padding: 4px 8px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+        }
+        
+        .mode-indicator.heavy {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        /* Settings modal */
+        .settings-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .settings-content {
+            background-color: #1c1c1e;
+            border-radius: 16px;
+            padding: 24px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        .settings-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .settings-title {
+            font-size: 20px;
+            font-weight: 600;
+        }
+        
+        .close-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+        }
+        
+        .setting-group {
+            margin-bottom: 20px;
+        }
+        
+        .setting-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        
+        .setting-input {
+            width: 100%;
+            padding: 12px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: white;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        
+        .toggle-switch {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        
+        .switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+            background-color: #666;
+            border-radius: 13px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        .switch.active {
+            background-color: #007AFF;
+        }
+        
+        .switch-handle {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 22px;
+            height: 22px;
+            background-color: white;
+            border-radius: 50%;
+            transition: transform 0.3s;
+        }
+        
+        .switch.active .switch-handle {
+            transform: translateX(24px);
+        }
+        
+        .save-btn {
+            background-color: #007AFF;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 24px;
+            font-size: 16px;
+            cursor: pointer;
+            width: 100%;
+        }
+        
+        .save-btn:hover {
+            background-color: #0056CC;
+        }
+        
+        /* Markdown styling */
+        .message-content h1,
+        .message-content h2,
+        .message-content h3 {
+            margin: 16px 0 8px 0;
+            line-height: 1.3;
+        }
+        
+        .message-content p {
+            margin: 8px 0;
+            line-height: 1.5;
+        }
+        
+        .message-content ul,
+        .message-content ol {
+            margin: 8px 0;
+            padding-left: 20px;
+        }
+        
+        .message-content li {
+            margin: 4px 0;
+            line-height: 1.4;
+        }
+        
+        .message-content strong {
+            font-weight: 600;
+        }
+        
+        .message-content em {
+            font-style: italic;
+        }
+        
+        .message-content code {
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 2px 4px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 14px;
+        }
+        
+        .message-content pre {
+            background-color: rgba(255, 255, 255, 0.05);
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        
+        /* Code Canvas for Heavy Mode */
+        .code-canvas {
+            background-color: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 12px;
+            margin: 16px 0;
+            overflow: hidden;
+        }
+        
+        .code-canvas-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 16px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+        }
+        
+        .code-canvas-content {
+            padding: 0;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        
+        .code-canvas pre {
+            background: #1a1a1a;
+            color: #e1e1e6;
+            padding: 16px;
+            margin: 0;
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            overflow-x: auto;
+            white-space: pre;
+        }
+        
+        .canvas-actions {
+            padding: 12px 16px;
+            background-color: #2a2a2a;
+            border-top: 1px solid #333;
+            display: flex;
+            gap: 8px;
+        }
+        
+        .canvas-btn {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        .canvas-btn:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+        
+        .canvas-btn.primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .canvas-btn.primary:hover {
+            background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+        }
+        
+        /* Artifact Canvas Styles */
+        .artifact-canvas {
+            background-color: #1a1a1a;
+            border: 1px solid #444;
+            border-radius: 12px;
+            margin: 16px 0;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        
+        .artifact-canvas-header {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+            padding: 12px 16px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+        }
+        
+        .artifact-canvas-header .artifact-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .artifact-canvas-tabs {
+            display: flex;
+            background-color: #2a2a2a;
+            border-bottom: 1px solid #444;
+        }
+        
+        .artifact-tab {
+            padding: 10px 16px;
+            background: none;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+            border-bottom: 2px solid transparent;
+        }
+        
+        .artifact-tab:hover {
+            color: #fff;
+            background-color: rgba(255,255,255,0.05);
+        }
+        
+        .artifact-tab.active {
+            color: #fff;
+            border-bottom-color: #ff6b6b;
+            background-color: rgba(255,255,255,0.1);
+        }
+        
+        .artifact-canvas-content {
+            min-height: 300px;
+            max-height: 600px;
+            position: relative;
+        }
+        
+        .artifact-code-editor {
+            background: #1a1a1a;
+            color: #e1e1e6;
+            padding: 16px;
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            overflow: auto;
+            height: 100%;
+            white-space: pre;
+            border: none;
+            outline: none;
+            resize: none;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        
+        .artifact-preview {
+            background: #fff;
+            padding: 0;
+            height: 100%;
+            overflow: auto;
+        }
+        
+        .artifact-preview iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            min-height: 400px;
+        }
+        
+        .artifact-actions {
+            padding: 12px 16px;
+            background-color: #2a2a2a;
+            border-top: 1px solid #444;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .artifact-btn {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .artifact-btn:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+        
+        .artifact-btn.render {
+            background: linear-gradient(135deg, #4ecdc4 0%, #2ecc71 100%);
+        }
+        
+        .artifact-btn.render:hover {
+            background: linear-gradient(135deg, #3db5ac 0%, #27ae60 100%);
+        }
+        
+        .artifact-btn.download {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .artifact-btn.download:hover {
+            background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+        }
+        
+        .artifact-canvas-content > div {
+            height: 100%;
+            display: none;
+        }
+        
+        .artifact-canvas-content > div.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="stars"></div>
+    
+    <!-- Landing View -->
+    <div class="landing-view" id="landingView">
+        <div class="header">
+            <div></div>
+            <div class="button-group">
+                <button class="settings-btn" onclick="openSettings()">⚙️</button>
+            </div>
+        </div>
+        
+        <div class="logo" id="logo">
+            <div class="logo-text">
+                <span class="provider-name" id="providerName">Gemini</span>
+                <span class="heavy-text">Heavy</span>
+            </div>
+        </div>
+        
+        <div class="search-container">
+            <textarea class="search-box" id="mainSearchBox" placeholder="What do you want to know?" rows="1"></textarea>
+            <div class="search-controls">
+                <button class="mic-button">
+                    <span>🎤</span>
+                </button>
+                <button class="mode-dropdown" id="modeToggle" onclick="toggleMode()">
+                    <span id="modeText">Heavy Mode</span>
+                    <span>▼</span>
+                </button>
+                <div style="flex-grow: 1;"></div>
+                <button class="send-button" id="mainSendButton" onclick="startChat()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        
+    </div>
+    
+    <!-- Chat View -->
+    <div class="chat-view" id="chatView">
+        <div class="chat-header">
+            <div class="chat-title">Heavy Multi-Agent</div>
+            <div class="button-group">
+                <button class="settings-btn" onclick="openSettings()">⚙️</button>
+                <button class="settings-btn" onclick="newChat()">↩️</button>
+            </div>
+        </div>
+        
+        <div class="chat-container" id="chatContainer">
+        </div>
+        
+        <div class="chat-input-container">
+            <div class="chat-input-wrapper">
+                <textarea class="chat-input" id="chatInput" placeholder="Ask follow-up question..." rows="1"></textarea>
+                <span class="mode-indicator" id="chatModeIndicator">Heavy</span>
+                <button class="send-button" id="chatSendButton" onclick="sendMessage()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Settings Modal -->
+    <div class="settings-modal" id="settingsModal">
+        <div class="settings-content">
+            <div class="settings-header">
+                <h2 class="settings-title">Settings</h2>
+                <button class="close-btn" onclick="closeSettings()">&times;</button>
+            </div>
+            
+            <div class="setting-group">
+                <label class="setting-label">Provider</label>
+                <select class="setting-input" id="providerSelect" onchange="updateModelOptions()">
+                    <option value="openai">ChatGPT (OpenAI)</option>
+                    <option value="anthropic" selected>Claude (Anthropic)</option>
+                    <option value="gemini">Gemini (Google)</option>
+                </select>
+            </div>
+            
+            <div class="setting-group">
+                <label class="setting-label">Model</label>
+                <select class="setting-input" id="modelSelect">
+                    <!-- Options populated by updateModelOptions() -->
+                </select>
+            </div>
+            
+            <div class="setting-group">
+                <label class="setting-label">OpenAI API Key</label>
+                <input type="password" class="setting-input" id="openaiKey" placeholder="sk-...">
+            </div>
+            
+            <div class="setting-group">
+                <label class="setting-label">Anthropic API Key</label>
+                <input type="password" class="setting-input" id="anthropicKey" placeholder="sk-ant-...">
+            </div>
+            
+            <div class="setting-group">
+                <label class="setting-label">Gemini API Key</label>
+                <input type="password" class="setting-input" id="geminiKey" placeholder="AIza...">
+            </div>
+            
+            <div class="setting-group">
+                <label class="setting-label">Number of Agents (Heavy Mode)</label>
+                <input type="number" class="setting-input" id="numAgents" min="2" max="6" value="4">
+            </div>
+            
+            <h3 style="margin: 24px 0 16px 0;">Experimental Features</h3>
+            
+            <div class="toggle-switch">
+                <div class="switch active" onclick="toggleSwitch(this)" data-feature="heavy_mode">
+                    <div class="switch-handle"></div>
+                </div>
+                <label>Heavy Mode (Multi-Agent Orchestration)</label>
+            </div>
+            
+            <div class="setting-row">
+                <button class="canvas-btn primary" onclick="toggleProviderCarousel()" id="carouselToggleBtn">
+                    🔄 Resume Provider Carousel
+                </button>
+                <small style="color: #888; display: block; margin-top: 4px;">
+                    Toggle between locked provider and cycling through all providers
+                </small>
+            </div>
+            
+            <div class="setting-row" style="margin-top: 16px;">
+                <button class="canvas-btn" onclick="resetDemo()" style="background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%); width: 100%;">
+                    🎰 Reset Demo (Clear All & Restart Carousel)
+                </button>
+                <small style="color: #888; display: block; margin-top: 4px;">
+                    Perfect for demos - clears everything and shows the gambling machine animation
+                </small>
+            </div>
+            
+            <div class="toggle-switch">
+                <div class="switch" onclick="toggleSwitch(this)" data-feature="code_execution">
+                    <div class="switch-handle"></div>
+                </div>
+                <label>Code Execution</label>
+            </div>
+            
+            <div class="toggle-switch">
+                <div class="switch" onclick="toggleSwitch(this)" data-feature="html_render">
+                    <div class="switch-handle"></div>
+                </div>
+                <label>HTML Rendering</label>
+            </div>
+            
+            <div class="toggle-switch">
+                <div class="switch" onclick="toggleSwitch(this)" data-feature="sentiment_analysis">
+                    <div class="switch-handle"></div>
+                </div>
+                <label>Sentiment Analysis</label>
+            </div>
+            
+            <div class="toggle-switch">
+                <div class="switch" onclick="toggleSwitch(this)" data-feature="multi_provider_consensus">
+                    <div class="switch-handle"></div>
+                </div>
+                <label>Multi-Provider Consensus</label>
+            </div>
+            
+            <button class="save-btn" onclick="saveSettings()">Save & Close</button>
+        </div>
+    </div>
+    
+    <script>
+        // State management
+        let config = {
+            provider: 'anthropic',
+            model: 'claude-3-5-sonnet-20241022',
+            api_keys: {
+                openai: '',
+                anthropic: '',
+                gemini: ''
+            },
+            features: {
+                heavy_mode: true,
+                code_execution: false,
+                html_render: false,
+                sentiment_analysis: false,
+                multi_provider_consensus: false
+            },
+            n_agents: 4,
+            isHeavyMode: true
+        };
+        
+        // Provider model options
+        const providerModels = {
+            openai: [
+                { value: 'gpt-4o', label: 'GPT-4o (Latest)' },
+                { value: 'gpt-4o-mini', label: 'GPT-4o Mini' },
+                { value: 'gpt-4-turbo', label: 'GPT-4 Turbo' },
+                { value: 'gpt-4', label: 'GPT-4' },
+                { value: 'gpt-3.5-turbo', label: 'GPT-3.5 Turbo' }
+            ],
+            anthropic: [
+                { value: 'claude-3-5-sonnet-20241022', label: 'Claude 3.5 Sonnet (Latest)' },
+                { value: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku' },
+                { value: 'claude-3-opus-20240229', label: 'Claude 3 Opus' },
+                { value: 'claude-3-sonnet-20240229', label: 'Claude 3 Sonnet' },
+                { value: 'claude-3-haiku-20240307', label: 'Claude 3 Haiku' }
+            ],
+            gemini: [
+                { value: 'gemini-1.5-pro-latest', label: 'Gemini 1.5 Pro (Latest)' },
+                { value: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash' },
+                { value: 'gemini-pro', label: 'Gemini Pro' },
+                { value: 'gemini-pro-vision', label: 'Gemini Pro Vision' }
+            ]
+        };
+        
+        let currentAgentSession = null;
+        
+        // Provider carousel logic
+        const providers = ['Gemini', 'Claude', 'ChatGPT'];
+        const providerMap = {
+            'openai': 'ChatGPT',
+            'anthropic': 'Claude', 
+            'gemini': 'Gemini'
+        };
+        let currentProviderIndex = 0;
+        let carouselInterval = null;
+        let carouselStopped = false;
+        
+        function rotateProvider() {
+            if (carouselStopped) return;
+            
+            const providerElement = document.getElementById('providerName');
+            
+            // Add slide-out animation
+            providerElement.classList.add('slide-out');
+            
+            setTimeout(() => {
+                // Change text
+                currentProviderIndex = (currentProviderIndex + 1) % providers.length;
+                providerElement.textContent = providers[currentProviderIndex];
+                
+                // Remove slide-out, add slide-in
+                providerElement.classList.remove('slide-out');
+                providerElement.classList.add('slide-in');
+                
+                // Clean up slide-in class after animation
+                setTimeout(() => {
+                    providerElement.classList.remove('slide-in');
+                }, 600);
+            }, 300); // Half of the slide-out animation duration
+        }
+        
+        function stopCarouselAndSetProvider(providerKey, animate = false) {
+            carouselStopped = true;
+            if (carouselInterval) {
+                clearInterval(carouselInterval);
+            }
+            
+            const providerElement = document.getElementById('providerName');
+            const targetProviderName = providerMap[providerKey] || providers[currentProviderIndex];
+            
+            if (!animate) {
+                // Immediate transition (for page load)
+                providerElement.classList.add('slide-out');
+                setTimeout(() => {
+                    providerElement.textContent = targetProviderName;
+                    providerElement.classList.remove('slide-out');
+                    providerElement.classList.add('slide-in');
+                    
+                    setTimeout(() => {
+                        providerElement.classList.remove('slide-in');
+                    }, 600);
+                }, 300);
+            } else {
+                // Slot machine animation
+                slotMachineAnimation(targetProviderName);
+            }
+        }
+        
+        function slotMachineAnimation(finalProvider) {
+            const providerElement = document.getElementById('providerName');
+            let spinCount = 0;
+            const totalSpins = 20; // Total number of spins
+            let currentInterval = 50; // Start very fast (50ms)
+            
+            function spin() {
+                // Cycle through providers quickly
+                currentProviderIndex = (currentProviderIndex + 1) % providers.length;
+                
+                providerElement.classList.add('slide-out');
+                setTimeout(() => {
+                    providerElement.textContent = providers[currentProviderIndex];
+                    providerElement.classList.remove('slide-out');
+                    providerElement.classList.add('slide-in');
+                    
+                    setTimeout(() => {
+                        providerElement.classList.remove('slide-in');
+                    }, Math.min(currentInterval, 200));
+                }, Math.min(currentInterval / 2, 100));
+                
+                spinCount++;
+                
+                if (spinCount < totalSpins) {
+                    // Gradually slow down the spinning
+                    currentInterval = Math.min(currentInterval + 30, 400);
+                    setTimeout(spin, currentInterval);
+                } else {
+                    // Final reveal with dramatic pause
+                    setTimeout(() => {
+                        providerElement.classList.add('slide-out');
+                        setTimeout(() => {
+                            providerElement.textContent = finalProvider;
+                            providerElement.classList.remove('slide-out');
+                            providerElement.classList.add('slide-in');
+                            
+                            // Add a little celebration effect
+                            providerElement.style.transform = 'scale(1.1)';
+                            setTimeout(() => {
+                                providerElement.style.transform = 'scale(1)';
+                                providerElement.classList.remove('slide-in');
+                            }, 600);
+                        }, 300);
+                    }, 500); // Dramatic pause before final reveal
+                }
+            }
+            
+            // Start the slot machine
+            spin();
+        }
+        
+        function checkForApiKeys(animate = false) {
+            // Check if any API key has been entered
+            const hasOpenAI = config.api_keys.openai && config.api_keys.openai.trim() !== '';
+            const hasAnthropic = config.api_keys.anthropic && config.api_keys.anthropic.trim() !== '';
+            const hasGemini = config.api_keys.gemini && config.api_keys.gemini.trim() !== '';
+            
+            if (hasOpenAI) {
+                stopCarouselAndSetProvider('openai', animate);
+            } else if (hasAnthropic) {
+                stopCarouselAndSetProvider('anthropic', animate);
+            } else if (hasGemini) {
+                stopCarouselAndSetProvider('gemini', animate);
+            }
+        }
+        
+        function toggleProviderCarousel() {
+            const btn = document.getElementById('carouselToggleBtn');
+            
+            if (carouselStopped) {
+                // Resume carousel - clear all API keys and restart
+                carouselStopped = false;
+                currentProviderIndex = 0;
+                
+                // Update button
+                btn.textContent = '🔒 Lock to Current Provider';
+                btn.classList.remove('primary');
+                
+                // Start carousel again
+                startProviderCarousel();
+                
+                // Show notification
+                console.log('Provider carousel resumed');
+                
+            } else {
+                // Stop carousel and lock to current provider
+                if (carouselInterval) {
+                    clearInterval(carouselInterval);
+                }
+                carouselStopped = true;
+                
+                // Update button
+                btn.textContent = '🔄 Resume Provider Carousel';  
+                btn.classList.add('primary');
+                
+                // Show notification
+                console.log('Provider carousel locked to current provider');
+            }
+            
+            // Update button text in populateSettings for consistency
+            updateCarouselButtonText();
+        }
+        
+        function updateCarouselButtonText() {
+            const btn = document.getElementById('carouselToggleBtn');
+            if (!btn) return;
+            
+            const hasAnyApiKey = (config.api_keys.openai && config.api_keys.openai.trim()) ||
+                               (config.api_keys.anthropic && config.api_keys.anthropic.trim()) ||
+                               (config.api_keys.gemini && config.api_keys.gemini.trim());
+            
+            if (hasAnyApiKey && carouselStopped) {
+                btn.textContent = '🔄 Resume Provider Carousel';
+                btn.classList.add('primary');
+            } else if (!carouselStopped) {
+                btn.textContent = '🔒 Lock to Current Provider';
+                btn.classList.remove('primary');
+            } else {
+                btn.textContent = '🔄 Resume Provider Carousel';
+                btn.classList.add('primary');
+            }
+        }
+        
+        function resetDemo() {
+            // Clear all API keys from config
+            config.api_keys.openai = '';
+            config.api_keys.anthropic = '';
+            config.api_keys.gemini = '';
+            
+            // Clear localStorage
+            localStorage.removeItem('heavy_agent_config');
+            
+            // Clear all form inputs in settings
+            const openaiInput = document.getElementById('openaiKey');
+            const anthropicInput = document.getElementById('anthropicKey');
+            const geminiInput = document.getElementById('geminiKey');
+            
+            if (openaiInput) openaiInput.value = '';
+            if (anthropicInput) anthropicInput.value = '';
+            if (geminiInput) geminiInput.value = '';
+            
+            // Reset carousel to stopped state and restart with full gambling animation
+            carouselStopped = false;
+            currentProviderIndex = 0;
+            
+            // Clear any existing interval
+            if (carouselInterval) {
+                clearInterval(carouselInterval);
+                carouselInterval = null;
+            }
+            
+            // Update the carousel toggle button
+            updateCarouselButtonText();
+            
+            // Start the full carousel experience
+            startProviderCarousel();
+            
+            // Close settings modal
+            closeSettings();
+            
+            // Show success notification
+            console.log('Demo reset complete! Full carousel gambling machine activated.');
+            
+            // Optional: Clear chat history for clean demo
+            const messagesContainer = document.getElementById('messages');
+            if (messagesContainer) {
+                messagesContainer.innerHTML = '';
+            }
+        }
+        
+        function startProviderCarousel() {
+            // Check if we already have API keys
+            checkForApiKeys();
+            
+            if (!carouselStopped) {
+                // Start rotating after 2 seconds, then every 3 seconds
+                setTimeout(() => {
+                    if (!carouselStopped) {
+                        rotateProvider();
+                        carouselInterval = setInterval(rotateProvider, 3000);
+                    }
+                }, 2000);
+            }
+        }
+
+        // Initialize
+        function init() {
+            generateStars();
+            loadSettings();
+            updateUI();
+            startProviderCarousel();
+            
+            // Auto-resize textarea function
+            function autoResizeTextarea(textarea) {
+                // Reset height to auto to get the correct scrollHeight
+                textarea.style.height = 'auto';
+                
+                // Calculate the new height based on scrollHeight
+                const newHeight = Math.min(textarea.scrollHeight, 200); // Max height of 200px (about 8-10 lines)
+                textarea.style.height = newHeight + 'px';
+                
+                // Show scrollbar if content exceeds max height
+                if (textarea.scrollHeight > 200) {
+                    textarea.style.overflowY = 'auto';
+                } else {
+                    textarea.style.overflowY = 'hidden';
+                }
+            }
+            
+            // Setup auto-resize for textareas
+            function setupTextareaAutoResize(textarea) {
+                // Auto-resize on input
+                textarea.addEventListener('input', function() {
+                    autoResizeTextarea(this);
+                });
+                
+                // Handle Enter vs Shift+Enter
+                textarea.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        // Trigger the appropriate action based on which textarea this is
+                        if (this.id === 'mainSearchBox') {
+                            startChat();
+                        } else if (this.id === 'chatInput') {
+                            sendMessage();
+                        }
+                    }
+                });
+                
+                // Initial resize
+                autoResizeTextarea(textarea);
+            }
+            
+            // Setup auto-resize for both textareas
+            setupTextareaAutoResize(document.getElementById('mainSearchBox'));
+            setupTextareaAutoResize(document.getElementById('chatInput'));
+        }
+        
+        // Generate starry background
+        function generateStars() {
+            const starsContainer = document.querySelector('.stars');
+            const numStars = 100;
+            
+            for (let i = 0; i < numStars; i++) {
+                const star = document.createElement('div');
+                star.classList.add('star');
+                
+                // Random position
+                const x = Math.random() * 100;
+                const y = Math.random() * 100;
+                
+                // Random size
+                const size = Math.random() * 2 + 1;
+                
+                star.style.left = `${x}%`;
+                star.style.top = `${y}%`;
+                star.style.width = `${size}px`;
+                star.style.height = `${size}px`;
+                star.style.opacity = Math.random() * 0.8 + 0.2;
+                
+                starsContainer.appendChild(star);
+            }
+        }
+        
+        // UI Management
+        function updateUI() {
+            const modeText = document.getElementById('modeText');
+            const chatModeIndicator = document.getElementById('chatModeIndicator');
+            
+            if (config.isHeavyMode) {
+                modeText.textContent = 'Heavy Mode';
+                chatModeIndicator.textContent = 'Heavy';
+                chatModeIndicator.classList.add('heavy');
+            } else {
+                modeText.textContent = 'Standard Mode';
+                chatModeIndicator.textContent = 'Standard';
+                chatModeIndicator.classList.remove('heavy');
+            }
+        }
+        
+        function toggleMode() {
+            config.isHeavyMode = !config.isHeavyMode;
+            config.features.heavy_mode = config.isHeavyMode;
+            updateUI();
+        }
+        
+        function switchToChat() {
+            document.getElementById('landingView').classList.add('hidden');
+            setTimeout(() => {
+                document.getElementById('landingView').style.display = 'none';
+                document.getElementById('chatView').classList.add('active');
+            }, 300);
+        }
+        
+        function newChat() {
+            document.getElementById('chatContainer').innerHTML = '';
+            document.getElementById('chatView').classList.remove('active');
+            document.getElementById('landingView').style.display = 'block';
+            document.getElementById('landingView').classList.remove('hidden');
+            document.getElementById('mainSearchBox').value = '';
+            currentAgentSession = null;
+        }
+        
+        // Chat functionality
+        async function startChat() {
+            const message = document.getElementById('mainSearchBox').value.trim();
+            if (!message) return;
+            
+            switchToChat();
+            await sendChatMessage(message);
+        }
+        
+        async function sendMessage() {
+            const message = document.getElementById('chatInput').value.trim();
+            if (!message) return;
+            
+            const chatInput = document.getElementById('chatInput');
+            chatInput.value = '';
+            
+            // Reset textarea size after clearing
+            chatInput.style.height = 'auto';
+            const newHeight = Math.min(chatInput.scrollHeight, 200);
+            chatInput.style.height = newHeight + 'px';
+            chatInput.style.overflowY = 'hidden';
+            
+            await sendChatMessage(message);
+        }
+        
+        async function sendChatMessage(message) {
+            const chatContainer = document.getElementById('chatContainer');
+            
+            // Add user message
+            addMessage(message, 'user');
+            
+            // Show heavy mode indicator and agent progress if heavy mode is enabled
+            let agentProgressElement = null;
+            if (config.features.heavy_mode) {
+                agentProgressElement = addAgentProgress();
+            }
+            
+            // Disable send buttons
+            const sendButtons = document.querySelectorAll('.send-button');
+            sendButtons.forEach(btn => btn.disabled = true);
+            
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: message,
+                        provider: config.provider,
+                        model: config.model,
+                        api_keys: config.api_keys,
+                        features: config.features,
+                        n_agents: config.n_agents
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.error) {
+                    addMessage(`Error: ${data.error}`, 'assistant');
+                } else {
+                    addMessage(data.response, 'assistant');
+                }
+                
+                // Remove agent progress
+                if (agentProgressElement) {
+                    agentProgressElement.remove();
+                }
+                
+            } catch (error) {
+                addMessage(`Network Error: ${error.message}`, 'assistant');
+                if (agentProgressElement) {
+                    agentProgressElement.remove();
+                }
+            } finally {
+                // Re-enable send buttons
+                sendButtons.forEach(btn => btn.disabled = false);
+            }
+        }
+        
+        function addMessage(text, sender) {
+            const chatContainer = document.getElementById('chatContainer');
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message', sender);
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.classList.add('message-content');
+            
+            // Check for code blocks and create appropriate canvas
+            const codeBlockRegex = /```(html|css|javascript|js)\n([\s\S]*?)\n```/g;
+            const codeMatches = [...text.matchAll(codeBlockRegex)];
+            
+            if (codeMatches.length > 0 && sender === 'assistant') {
+                // Process text before first code block
+                let beforeCode = text.substring(0, codeMatches[0].index);
+                
+                if (beforeCode.trim()) {
+                    let formattedBefore = beforeCode
+                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                        .replace(/`(.*?)`/g, '<code>$1</code>')
+                        .replace(/\n\n/g, '</p><p>')
+                        .replace(/\n/g, '<br>');
+                    
+                    // Handle bullet points
+                    formattedBefore = formattedBefore.replace(/^• (.*$)/gim, '<li>$1</li>');
+                    if (formattedBefore.includes('<li>')) {
+                        formattedBefore = '<ul>' + formattedBefore + '</ul>';
+                    }
+                    
+                    contentDiv.innerHTML = `<p>${formattedBefore}</p>`;
+                }
+                
+                // Create artifact canvas or code canvas for each code block
+                codeMatches.forEach((match, index) => {
+                    const codeType = match[1]; // html, css, javascript, js
+                    const code = match[2];
+                    
+                    // Detect if this is a complete artifact based on type and content
+                    const isArtifact = (codeType === 'html' && (
+                                         code.includes('<!DOCTYPE') || 
+                                         (code.includes('<html') && code.includes('</html>')) ||
+                                         (code.includes('<head>') && code.includes('<body>')) ||
+                                         code.length > 500
+                                       )) ||
+                                       (codeType === 'css' && code.length > 200) ||
+                                       (codeType === 'javascript' && code.length > 300) ||
+                                       (codeType === 'js' && code.length > 300);
+                    
+                    if (isArtifact) {
+                        // Create artifact canvas for complete documents
+                        const normalizedType = codeType === 'javascript' ? 'js' : codeType;
+                        const artifactCanvas = createArtifactCanvas(code, 'artifact', normalizedType);
+                        contentDiv.appendChild(artifactCanvas);
+                    } else {
+                        // Create simple code canvas for snippets
+                        const canvasId = 'canvas-' + Date.now() + '-' + index;
+                        
+                        const codeCanvas = document.createElement('div');
+                        codeCanvas.classList.add('code-canvas');
+                        codeCanvas.innerHTML = `
+                            <div class="code-canvas-header">
+                                <span>🎨 Heavy Mode Code Canvas</span>
+                                <span>${code.split('\n').length} lines</span>
+                            </div>
+                            <div class="code-canvas-content">
+                                <pre><code>${escapeHtml(code)}</code></pre>
+                            </div>
+                            <div class="canvas-actions">
+                                <button class="canvas-btn" onclick="copyToClipboard('${canvasId}')">📋 Copy</button>
+                                <button class="canvas-btn" onclick="downloadCode('${canvasId}', 'heavy-code.html')">💾 Download</button>
+                                <button class="canvas-btn primary" onclick="previewCode('${canvasId}')">👁️ Preview</button>
+                            </div>
+                        `;
+                        codeCanvas.id = canvasId;
+                        
+                        contentDiv.appendChild(codeCanvas);
+                    }
+                });
+                
+                // Process text after last code block
+                const lastMatch = codeMatches[codeMatches.length - 1];
+                const afterCodeStart = lastMatch.index + lastMatch[0].length;
+                let afterCode = text.substring(afterCodeStart);
+                
+                if (afterCode.trim()) {
+                    let formattedAfter = afterCode
+                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                        .replace(/`(.*?)`/g, '<code>$1</code>')
+                        .replace(/\n\n/g, '</p><p>')
+                        .replace(/\n/g, '<br>');
+                    
+                    // Handle bullet points
+                    formattedAfter = formattedAfter.replace(/^• (.*$)/gim, '<li>$1</li>');
+                    if (formattedAfter.includes('<li>')) {
+                        formattedAfter = '<ul>' + formattedAfter + '</ul>';
+                    }
+                    
+                    const afterDiv = document.createElement('div');
+                    afterDiv.innerHTML = `<p>${formattedAfter}</p>`;
+                    contentDiv.appendChild(afterDiv);
+                }
+                
+            } else {
+                // Standard message formatting (no code blocks)
+                let formattedText = text
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                    .replace(/`(.*?)`/g, '<code>$1</code>')
+                    .replace(/\n\n/g, '</p><p>')
+                    .replace(/\n/g, '<br>');
+                
+                // Handle bullet points
+                formattedText = formattedText.replace(/^• (.*$)/gim, '<li>$1</li>');
+                if (formattedText.includes('<li>')) {
+                    formattedText = '<ul>' + formattedText + '</ul>';
+                }
+                
+                contentDiv.innerHTML = `<p>${formattedText}</p>`;
+            }
+            
+            messageDiv.appendChild(contentDiv);
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            
+            return messageDiv;
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        function copyToClipboard(canvasId) {
+            const canvas = document.getElementById(canvasId);
+            const code = canvas.querySelector('pre code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                // Show feedback
+                const btn = event.target;
+                const originalText = btn.textContent;
+                btn.textContent = '✅ Copied';
+                setTimeout(() => btn.textContent = originalText, 1000);
+            });
+        }
+        
+        function downloadCode(canvasId, filename) {
+            const canvas = document.getElementById(canvasId);
+            const code = canvas.querySelector('pre code').textContent;
+            const blob = new Blob([code], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+        
+        function previewCode(canvasId) {
+            const canvas = document.getElementById(canvasId);
+            const code = canvas.querySelector('pre code').textContent;
+            const previewWindow = window.open('', '_blank');
+            previewWindow.document.write(code);
+            previewWindow.document.close();
+        }
+        
+        // Artifact Canvas System
+        function createArtifactCanvas(code, filename = 'artifact', type = 'html') {
+            const artifactId = 'artifact-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+            
+            const artifactCanvas = document.createElement('div');
+            artifactCanvas.classList.add('artifact-canvas');
+            artifactCanvas.id = artifactId;
+            
+            // Determine file extension and type
+            const fileExt = type === 'html' ? 'html' : 
+                           type === 'css' ? 'css' : 
+                           type === 'js' ? 'js' : 'txt';
+            const fullFilename = `${filename}.${fileExt}`;
+            
+            // Create the artifact canvas structure
+            artifactCanvas.innerHTML = `
+                <div class="artifact-canvas-header">
+                    <div class="artifact-title">
+                        <span>🎨</span>
+                        <span>Artifact: ${fullFilename}</span>
+                    </div>
+                    <span>${code.split('\\n').length} lines</span>
+                </div>
+                <div class="artifact-canvas-tabs">
+                    <button class="artifact-tab active" onclick="switchArtifactTab('${artifactId}', 'code')">
+                        📝 Code
+                    </button>
+                    <button class="artifact-tab" onclick="switchArtifactTab('${artifactId}', 'preview')" ${type !== 'html' ? 'disabled style="opacity: 0.5;"' : ''}>
+                        👁️ Preview
+                    </button>
+                </div>
+                <div class="artifact-canvas-content">
+                    <div id="${artifactId}-code" class="active">
+                        <textarea class="artifact-code-editor" readonly>${escapeHtml(code)}</textarea>
+                    </div>
+                    <div id="${artifactId}-preview" class="artifact-preview">
+                        <iframe id="${artifactId}-iframe" src="about:blank"></iframe>
+                    </div>
+                </div>
+                <div class="artifact-actions">
+                    <button class="artifact-btn" onclick="copyArtifactCode('${artifactId}')">📋 Copy Code</button>
+                    <button class="artifact-btn download" onclick="downloadArtifact('${artifactId}', '${fullFilename}')">💾 Download</button>
+                    <button class="artifact-btn render" onclick="renderArtifact('${artifactId}')" ${type !== 'html' ? 'disabled style="opacity: 0.5;"' : ''}>🚀 Render</button>
+                    <button class="artifact-btn" onclick="editArtifact('${artifactId}')">✏️ Edit</button>
+                </div>
+            `;
+            
+            return artifactCanvas;
+        }
+        
+        function switchArtifactTab(artifactId, tab) {
+            // Update tab buttons
+            const tabs = document.querySelectorAll(`#${artifactId} .artifact-tab`);
+            tabs.forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Switch content
+            const codeDiv = document.getElementById(`${artifactId}-code`);
+            const previewDiv = document.getElementById(`${artifactId}-preview`);
+            
+            if (tab === 'code') {
+                codeDiv.classList.add('active');
+                previewDiv.classList.remove('active');
+            } else {
+                codeDiv.classList.remove('active');
+                previewDiv.classList.add('active');
+            }
+        }
+        
+        function copyArtifactCode(artifactId) {
+            const textarea = document.querySelector(`#${artifactId} .artifact-code-editor`);
+            const code = textarea.value;
+            navigator.clipboard.writeText(code).then(() => {
+                const btn = event.target;
+                const originalText = btn.textContent;
+                btn.textContent = '✅ Copied!';
+                setTimeout(() => btn.textContent = originalText, 1500);
+            });
+        }
+        
+        function downloadArtifact(artifactId, filename) {
+            const textarea = document.querySelector(`#${artifactId} .artifact-code-editor`);
+            const code = textarea.value;
+            const blob = new Blob([code], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+        
+        function renderArtifact(artifactId) {
+            const textarea = document.querySelector(`#${artifactId} .artifact-code-editor`);
+            const code = textarea.value;
+            const iframe = document.getElementById(`${artifactId}-iframe`);
+            
+            // Create a blob URL for the HTML content
+            const blob = new Blob([code], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            iframe.src = url;
+            
+            // Switch to preview tab
+            switchArtifactTab(artifactId, 'preview');
+            const previewTab = document.querySelector(`#${artifactId} .artifact-tab:nth-child(2)`);
+            const codeTab = document.querySelector(`#${artifactId} .artifact-tab:nth-child(1)`);
+            codeTab.classList.remove('active');
+            previewTab.classList.add('active');
+            
+            // Show feedback
+            const btn = event.target;
+            const originalText = btn.textContent;
+            btn.textContent = '🎉 Rendered!';
+            setTimeout(() => btn.textContent = originalText, 2000);
+            
+            // Clean up the blob URL after a delay
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+        
+        function editArtifact(artifactId) {
+            const textarea = document.querySelector(`#${artifactId} .artifact-code-editor`);
+            const isReadonly = textarea.readOnly;
+            
+            if (isReadonly) {
+                textarea.readOnly = false;
+                textarea.style.backgroundColor = '#2a2a2a';
+                textarea.style.border = '1px solid #667eea';
+                event.target.textContent = '💾 Save';
+                event.target.style.background = 'linear-gradient(135deg, #2ecc71 0%, #27ae60 100%)';
+            } else {
+                textarea.readOnly = true;
+                textarea.style.backgroundColor = '#1a1a1a';
+                textarea.style.border = 'none';
+                event.target.textContent = '✏️ Edit';
+                event.target.style.background = '';
+            }
+        }
+        
+        function addAgentProgress() {
+            const chatContainer = document.getElementById('chatContainer');
+            const progressDiv = document.createElement('div');
+            progressDiv.classList.add('agent-progress');
+            
+            progressDiv.innerHTML = `
+                <div class="heavy-mode-indicator">🚀 Enhanced Heavy Multi-Agent Analysis</div>
+                <div style="font-size: 14px; color: #ccc; margin-bottom: 12px;">
+                    3-Stage Enhanced Processing System
+                </div>
+                
+                <!-- Stage Progress -->
+                <div class="stage-progress" style="margin-bottom: 16px;">
+                    <div class="stage-item">
+                        <div class="stage-status running" id="planning-status"></div>
+                        <span class="stage-text">🔍 Stage 1: Planning & Strategy</span>
+                    </div>
+                    <div class="stage-item">
+                        <div class="stage-status pending" id="agents-status"></div>
+                        <span class="stage-text">🤖 Stage 2: Multi-Agent Execution</span>
+                    </div>
+                    <div class="stage-item">
+                        <div class="stage-status pending" id="synthesis-status"></div>
+                        <span class="stage-text">🎯 Stage 3: Synthesis & Finalization</span>
+                    </div>
+                </div>
+                
+                <!-- Agent Details -->
+                <div class="agent-details" style="display: none;" id="agent-details">
+                    <div style="font-size: 13px; color: #aaa; margin-bottom: 8px;">Running ${config.n_agents} specialized agents:</div>
+                    <div class="agent-list">
+                        <div class="agent-item">
+                            <div class="agent-status pending" id="agent-1"></div>
+                            <span>Technical Architect</span>
+                        </div>
+                        <div class="agent-item">
+                            <div class="agent-status pending" id="agent-2"></div>
+                            <span>Innovation Specialist</span>
+                        </div>
+                        <div class="agent-item">
+                            <div class="agent-status pending" id="agent-3"></div>
+                            <span>Quality Assurance Expert</span>
+                        </div>
+                        <div class="agent-item">
+                            <div class="agent-status pending" id="agent-4"></div>
+                            <span>User Experience Designer</span>
+                        </div>
+                        <div class="agent-item">
+                            <div class="agent-status pending" id="agent-5"></div>
+                            <span>Performance Engineer</span>
+                        </div>
+                        <div class="agent-item">
+                            <div class="agent-status pending" id="agent-6"></div>
+                            <span>Security Specialist</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            chatContainer.appendChild(progressDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            
+            // Simulate stage progression (for now, until we add real streaming)
+            setTimeout(() => {
+                document.getElementById('planning-status').className = 'stage-status completed';
+                document.getElementById('agents-status').className = 'stage-status running';
+                document.getElementById('agent-details').style.display = 'block';
+                
+                // Show agents starting
+                for (let i = 1; i <= config.n_agents; i++) {
+                    const agentEl = document.getElementById(`agent-${i}`);
+                    if (agentEl) {
+                        setTimeout(() => {
+                            agentEl.className = 'agent-status running';
+                        }, i * 200);
+                    }
+                }
+                
+                // Complete agents after a delay
+                setTimeout(() => {
+                    for (let i = 1; i <= config.n_agents; i++) {
+                        const agentEl = document.getElementById(`agent-${i}`);
+                        if (agentEl) {
+                            setTimeout(() => {
+                                agentEl.className = 'agent-status completed';
+                            }, i * 100);
+                        }
+                    }
+                    
+                    // Start synthesis
+                    setTimeout(() => {
+                        document.getElementById('agents-status').className = 'stage-status completed';
+                        document.getElementById('synthesis-status').className = 'stage-status running';
+                    }, 1000);
+                    
+                }, 3000);
+                
+            }, 2000);
+            
+            return progressDiv;
+        }
+        
+        // Model selection management
+        function updateModelOptions() {
+            const providerSelect = document.getElementById('providerSelect');
+            const modelSelect = document.getElementById('modelSelect');
+            const selectedProvider = providerSelect.value;
+            
+            // Clear existing options
+            modelSelect.innerHTML = '';
+            
+            // Get models for the selected provider
+            const models = providerModels[selectedProvider] || [];
+            
+            // Populate model options
+            models.forEach(model => {
+                const option = document.createElement('option');
+                option.value = model.value;
+                option.textContent = model.label;
+                modelSelect.appendChild(option);
+            });
+            
+            // Set default model for provider if not already set
+            if (models.length > 0) {
+                if (selectedProvider !== config.provider || !config.model) {
+                    // Provider changed or no model set, use default (first option)
+                    modelSelect.value = models[0].value;
+                    config.model = models[0].value;
+                } else {
+                    // Same provider, try to keep current model if it exists
+                    const modelExists = models.some(m => m.value === config.model);
+                    if (modelExists) {
+                        modelSelect.value = config.model;
+                    } else {
+                        // Current model doesn't exist for this provider, use default
+                        modelSelect.value = models[0].value;
+                        config.model = models[0].value;
+                    }
+                }
+            }
+        }
+        
+        // Settings management
+        function openSettings() {
+            populateSettings();
+            document.getElementById('settingsModal').style.display = 'flex';
+        }
+        
+        function closeSettings() {
+            document.getElementById('settingsModal').style.display = 'none';
+        }
+        
+        function populateSettings() {
+            document.getElementById('providerSelect').value = config.provider;
+            document.getElementById('openaiKey').value = config.api_keys.openai;
+            document.getElementById('anthropicKey').value = config.api_keys.anthropic;
+            document.getElementById('geminiKey').value = config.api_keys.gemini;
+            document.getElementById('numAgents').value = config.n_agents;
+            
+            // Update model options and selection
+            updateModelOptions();
+            
+            // Update feature toggles
+            for (const [feature, enabled] of Object.entries(config.features)) {
+                const toggle = document.querySelector(`[data-feature="${feature}"]`);
+                if (toggle) {
+                    if (enabled) {
+                        toggle.classList.add('active');
+                    } else {
+                        toggle.classList.remove('active');
+                    }
+                }
+            }
+            
+            // Update carousel button text
+            updateCarouselButtonText();
+        }
+        
+        function saveSettings() {
+            config.provider = document.getElementById('providerSelect').value;
+            config.model = document.getElementById('modelSelect').value;
+            config.api_keys.openai = document.getElementById('openaiKey').value;
+            config.api_keys.anthropic = document.getElementById('anthropicKey').value;
+            config.api_keys.gemini = document.getElementById('geminiKey').value;
+            config.n_agents = parseInt(document.getElementById('numAgents').value) || 4;
+            
+            // Update heavy mode based on feature toggle
+            config.isHeavyMode = config.features.heavy_mode;
+            
+            localStorage.setItem('grok_heavy_config', JSON.stringify(config));
+            updateUI();
+            
+            // Check if any new API key was just added and trigger slot machine animation
+            const hasAnyKey = (config.api_keys.openai && config.api_keys.openai.trim() !== '') ||
+                             (config.api_keys.anthropic && config.api_keys.anthropic.trim() !== '') ||
+                             (config.api_keys.gemini && config.api_keys.gemini.trim() !== '');
+            
+            if (hasAnyKey && !carouselStopped) {
+                // First time adding an API key - trigger slot machine animation
+                checkForApiKeys(true);
+            } else {
+                // Just update normally
+                checkForApiKeys(false);
+            }
+            
+            closeSettings();
+        }
+        
+        function loadSettings() {
+            const saved = localStorage.getItem('grok_heavy_config');
+            if (saved) {
+                config = { ...config, ...JSON.parse(saved) };
+            }
+        }
+        
+        function toggleSwitch(element) {
+            element.classList.toggle('active');
+            const feature = element.getAttribute('data-feature');
+            config.features[feature] = element.classList.contains('active');
+            
+            // Update heavy mode state
+            if (feature === 'heavy_mode') {
+                config.isHeavyMode = config.features.heavy_mode;
+            }
+        }
+        
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', init);
+        
+        // Close settings modal when clicking outside
+        window.addEventListener('click', function(e) {
+            const modal = document.getElementById('settingsModal');
+            if (e.target === modal) {
+                closeSettings();
+            }
+        });
+    </script>
+</body>
+</html>
