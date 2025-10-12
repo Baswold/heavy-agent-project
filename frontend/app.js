@@ -12,6 +12,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const closeModal = document.getElementById('close-modal');
   const saveSettings = document.getElementById('save-settings');
 
+  function autoResizeTextarea(textarea) {
+    if (!textarea) return;
+
+    textarea.style.height = 'auto';
+    const newHeight = Math.min(textarea.scrollHeight, 200);
+    textarea.style.height = `${newHeight}px`;
+    textarea.style.overflowY = textarea.scrollHeight > 200 ? 'auto' : 'hidden';
+  }
+
+  if (inputField && inputField.tagName === 'TEXTAREA') {
+    inputField.addEventListener('input', () => autoResizeTextarea(inputField));
+    autoResizeTextarea(inputField);
+  }
+
   // State
   let config = {
     provider: 'openai',
@@ -79,6 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     appendMessage(userMessage, 'user');
     inputField.value = '';
+    autoResizeTextarea(inputField);
     sendButton.disabled = true;
     sendButton.textContent = 'Sending...';
     

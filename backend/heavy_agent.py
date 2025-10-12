@@ -32,6 +32,18 @@ from agent_tools import get_agent_tools, CodeExecutionResult
 
 logger = logging.getLogger(__name__)
 
+
+def _truncate_text(text: str, limit: int) -> str:
+    """Utility to collapse whitespace and truncate long snippets."""
+
+    if not text:
+        return ""
+
+    collapsed = " ".join(text.strip().split())
+    if len(collapsed) <= limit:
+        return collapsed
+    return collapsed[: limit - 3].rstrip() + "..."
+
 @dataclass
 class AgentResult:
     """Represents the result from a single agent."""
@@ -283,7 +295,13 @@ Be strategic and thorough. Consider the complexity of the task and how to best u
             execution_time=execution_time
         )
 
-def _build_prompt(task: str, agent_persona: Dict[str, str], agent_id: int, planning_result: PlanningResult = None) -> str:
+def _build_prompt(
+    task: str,
+    agent_persona: Dict[str, str],
+    agent_id: int,
+    planning_result: PlanningResult = None,
+    collaboration_context: Optional[str] = None,
+) -> str:
     """Construct the user prompt for an individual agent with persona."""
     expertise_list = agent_persona.get('expertise', [])
     expertise_str = ', '.join(expertise_list) if expertise_list else "general problem solving"
@@ -312,7 +330,7 @@ As a {agent_persona['role']}, you should leverage your expertise in {expertise_s
                 if str(agent_id) in key or agent_persona['role'].lower() in key.lower():
                     specific_assignment = planning_result.agent_assignments[key]
                     break
-        
+
         if specific_assignment:
             base_prompt += f"""
 
@@ -323,6 +341,15 @@ As a {agent_persona['role']}, you should leverage your expertise in {expertise_s
 • Success Criteria: {', '.join(planning_result.success_criteria)}
 
 Focus your {expertise_str} expertise on your specific assignment while contributing to the overall strategy."""
+
+    if collaboration_context:
+        base_prompt += f"""
+
+🤝 COLLABORATIVE CONTEXT:
+{collaboration_context}
+
+Analyze the previous contributions, explicitly reference what you are building upon, and extend or improve the shared solution. Avoid repeating work unless you are correcting an issue you identified.
+"""
 
     base_prompt += f"""
 
@@ -361,6 +388,36 @@ CONFIDENCE:
 Write code as if you're shipping to 1 million users tomorrow. No shortcuts, no placeholders, no "this is just an example" disclaimers."""
     
     return base_prompt
+
+
+def _build_collaboration_context(history: List[AgentResult], max_entries: int = 3) -> str:
+    """Create a concise summary of prior agent outputs for collaboration."""
+
+    if not history:
+        return ""
+
+    recent_history = history[-max_entries:]
+    context_blocks = []
+
+    for result in recent_history:
+        reasoning_snippet = _truncate_text(result.reasoning, 220) or "No reasoning captured"
+        answer_snippet = _truncate_text(result.answer, 220) or "No answer captured"
+        context_blocks.append(
+            "\n".join(
+                [
+                    f"• Agent {result.agent_id:02d} ({result.role}) — confidence {result.confidence}/10",
+                    f"  Key reasoning: {reasoning_snippet}",
+                    f"  Contribution: {answer_snippet}",
+                ]
+            )
+        )
+
+    context_body = "\n\n".join(context_blocks)
+    return (
+        "Here is the collaborative progress so far. Build on it thoughtfully,"
+        " resolve any issues you detect, and push the solution forward.\n"
+        f"{context_body}"
+    )
 
 
 def _parse_agent_response(response: str, agent_id: int, role: str, execution_time: float) -> AgentResult:
@@ -728,21 +785,36 @@ async def run_heavy_agent(task: str, provider: BaseProvider, n_agents: int = 4) 
     
     # Stage 2: Agent Execution with Planning Context
     logger.info("🤖 Stage 2/3: Multi-Agent Execution")
-    agent_tasks = []
+    results: List[AgentResult] = []
+    collaboration_history: List[AgentResult] = []
+
     for i in range(n_agents):
         persona = AGENT_PERSONAS[i % len(AGENT_PERSONAS)]
-        prompt = _build_prompt(task, persona, i + 1, planning_result)
+        collaboration_context = _build_collaboration_context(collaboration_history)
+        prompt = _build_prompt(
+            task,
+            persona,
+            i + 1,
+            planning_result,
+            collaboration_context=collaboration_context,
+        )
+
         # Vary temperature to encourage different approaches
         temperature = round(0.4 + (i * 0.15), 2)  # 0.4, 0.55, 0.7, 0.85...
-        agent_tasks.append((prompt, temperature, i + 1, persona['role']))
-    
-    # Execute all agents concurrently
-    coros = [
-        _call_provider_with_progress(provider, prompt, temp, agent_id, role)
-        for prompt, temp, agent_id, role in agent_tasks
-    ]
-    
-    results: List[AgentResult] = await asyncio.gather(*coros)
+
+        result = await _call_provider_with_progress(
+            provider,
+            prompt,
+            temperature,
+            i + 1,
+            persona['role'],
+        )
+
+        results.append(result)
+        if result.confidence > 0:
+            collaboration_history.append(result)
+            if len(collaboration_history) > 4:
+                collaboration_history = collaboration_history[-4:]
     
     # Select best answer using consensus mechanisms
     selected_result, selection_reason = _select_best_answer_consensus(results)
